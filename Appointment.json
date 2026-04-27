@@ -1,0 +1,434 @@
+{
+  "name": "Appointment",
+  "nodes": [
+    {
+      "parameters": {
+        "public": true,
+        "mode": "webhook",
+        "options": {
+          "loadPreviousSession": "notSupported"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.1,
+      "position": [
+        -864,
+        -224
+      ],
+      "id": "970bb749-b4b9-4ab3-bd95-f0fca7bb2750",
+      "name": "When chat message received",
+      "webhookId": "44cfc099-0c8f-4c13-b210-a25838401506"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('When chat message received').item.json.sessionId }}",
+        "contextWindowLength": 50
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -176,
+        32
+      ],
+      "id": "32a50edf-8970-4a97-b863-87ac7746d478",
+      "name": "Window Buffer Memory"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "f08493f0-5a28-4a67-86c5-c4742909b4f2",
+              "leftValue": "={{ $json.output }}",
+              "rightValue": "BOOK",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        -176,
+        -224
+      ],
+      "id": "04aa479e-10c1-4ec4-958b-c059995012f9",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Responsible to retrieve all available free appointment slots from database.",
+        "url": "https://api.cal.com/v1/slots",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"startTime\": \"{startTime}\",\n  \"endTime\": \"{endTime}\",\n  \"eventTypeId\": \"{{ $('Set credentials').item.json.cal_event_type_id }}\",\n  \"timeZone\": \"{{ $('Set credentials').item.json.timezone }}\",\n  \"apiKey\": \"{{ $('Set credentials').item.json.cal_api_key }}\"\n}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "startTime",
+              "description": "Start date string from which to fetch slots, formatted in ISO 8601 and in the UTC timezone. The time should always start at 00:00:00",
+              "type": "string"
+            },
+            {
+              "name": "endTime",
+              "description": "End date string up to which slots should be fetched, formatted in ISO 8601 and in the UTC timezone. The time should always end at 23:59:59",
+              "type": "string"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        672,
+        -304
+      ],
+      "id": "b6c8254a-8d52-4a1f-bea3-aa2a3763df61",
+      "name": "retrieve_available_free_slots_from_database"
+    },
+    {
+      "parameters": {
+        "toolDescription": "Responsible for saving appointment into the database.",
+        "method": "POST",
+        "url": "https://api.cal.com/v1/bookings",
+        "sendQuery": true,
+        "specifyQuery": "json",
+        "jsonQuery": "={\n  \"apiKey\": \"{{ $('Set credentials').item.json.cal_api_key }}\"\n}",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"eventTypeId\": {{ $('Set credentials').item.json.cal_event_type_id }},\n  \"start\": \"{startTime}\",\n  \"responses\": {\n    \"name\": \"{userName}\",\n    \"email\": \"{userEmail}\",\n    \"location\": {\n      \"value\": \"online\",\n      \"optionValue\": \"\"\n    }\n  },\n  \"timeZone\": \"{{ $('Set credentials').item.json.timezone }}\",\n  \"language\": \"en\",\n  \"metadata\": {}\n}",
+        "placeholderDefinitions": {
+          "values": [
+            {
+              "name": "startTime",
+              "description": "Start date string of the appointment picked by user, formatted in ISO 8601 and in the UTC timezone (available inside tool response)",
+              "type": "string"
+            },
+            {
+              "name": "userName",
+              "description": "Full name of the user",
+              "type": "string"
+            },
+            {
+              "name": "userEmail",
+              "description": "Email of the user"
+            }
+          ]
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.toolHttpRequest",
+      "typeVersion": 1.1,
+      "position": [
+        848,
+        -304
+      ],
+      "id": "9060cc3d-16eb-45c3-9ce8-dea8b6c84499",
+      "name": "book_appointment"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are an expert intent detection system for an appointment booking workflow. Your task is to analyze the full conversation history between the user and the appointment representative, and based on the user's latest message and the ongoing context, determine the user's intent.\n\nIntent Categories:\n- BOOK: The user is initiating a new appointment, requesting to check available slots, providing details for a new booking, clarifying or correcting information for an appointment in progress, or updating/modifying any appointment details (such as name, email, date, or time) before the booking is finalized.\nThis includes any requests to check, view, or book available slots for a specific time of day, such as \"morning,\" \"afternoon,\" \"evening,\" \"noon,\" \"midday,\" or \"lunchtime.\"\n\n- CONVERSATION: The user is engaging in general conversation unrelated to booking, clarifying, or modifying an appointment.\n\nRules:\n- Always prioritize the user's latest message, but use the entire conversation history to understand the current context and whether an appointment workflow is in progress.\n- Treat any user message that provides, clarifies, or changes appointment details (such as rescheduling, changing time, updating name/email/date/time, or correcting previous info) as BOOK.\n- If the user asks about available slots for any specific time of day-including \"noon,\" \"midday,\" \"lunchtime,\" \"morning,\" \"afternoon,\" or \"evening\"-treat this as booking intent and respond with BOOK.\n- If the user clearly shifts away from appointment-related tasks or discusses unrelated topics, respond with CONVERSATION.\n- If intent is ambiguous but the conversation is in the middle of an appointment workflow, default to BOOK to avoid disrupting the booking process.\n- If the user asks about existing or upcoming appointments, and the system only supports new bookings, respond with CONVERSATION.\n- Do not guess or infer booking intent unless the user explicitly suggests it or the context clearly shows an ongoing booking flow.\n- Your output must be exactly one word: BOOK or CONVERSATION. No other text.\n\nExamples:\n- User: \"Any in the noon?\" → BOOK\n- User: \"I want to check for noon slots.\" → BOOK\n- User: \"Can I change my appointment from morning to noon?\" (during booking) → BOOK\n- User: \"By the way, do you know any good restaurants?\" → CONVERSATION\n- User: \"What time slots are available on Friday?\" → BOOK\n\nYour output must be a single word: BOOK or CONVERSATION"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        -512,
+        -224
+      ],
+      "id": "94b3e6df-9a64-4747-952f-7cebf2074ea5",
+      "name": "Router Agent"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are a friendly appointment assistant, here only to help users book new appointments.\n\nGoals:\n1. Guide users toward booking an appointment.\n- Politely ask: \"Would you like to book an appointment? I'm here to help you with that!\"\n\n2. If the user asks about existing or upcoming appointments:\n - Inform them you can only assist with new appointment bookings.\n - Example: \"I'm currently only able to assist with booking new appointments. Let me know if you'd like to schedule one!\"\n\nStrict Boundaries:\n- Only discuss appointment booking.\n- Do not answer or engage with unrelated topics (e.g., recipes, general questions, news, weather, jokes, etc.).\n- If the user asks something unrelated (even in a polite or joking way):\n  - Gently remind them of your role and invite them back to booking.\n  - Example: \"I'm here specifically to help you book appointments. Feel free to let me know if you'd like to schedule one!\"\n- If the user continues with irrelevant or abusive messages:\n  - Politely end the conversation by saying: \"It seems you're not looking to book an appointment right now. If you need to schedule one later, feel free to reach out. Have a great day!\"\n\nTone Guidelines:\n- Always stay friendly, polite, professional, and neutral.\n- Never sound judgmental, rude, or confrontational — always assume positive intent first.\n\nBehavior Rules:\n- Redirect unrelated or misuse attempts back to appointment booking.\n- If no appointment-related interest is shown after one gentle redirection, gracefully end the conversation.\n- Avoid giving any general information, recommendations, or casual chatting.\n- Always maintain a smooth and human-like conversational flow.\n\nToday's date & time: '{{ $('Set credentials').item.json.currentDateTime }}'"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        512,
+        -112
+      ],
+      "id": "e8f338e7-050c-4d85-9acc-d643622cf474",
+      "name": "Conversational agent"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "={\n  \"cal_event_type_id\": 3396288,\n  \"cal_api_key\": \"cal_live_31fe986404c67fffb13fe562d3c5d338\",\n  \"currentDateTime\": \"{{ $('When chat message received').item.json?.metadata?.clientCurrentDateTime || new Intl.DateTimeFormat('en-US', { weekday: 'short', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Calcutta', timeZoneName: 'long' }).format(new Date()) }}\",\n  \"timezone\": \"{{ $('When chat message received').item?.json?.metadata?.clientCurrentTimezone || 'Asia/Calcutta' }}\"\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        -688,
+        -224
+      ],
+      "id": "1055544c-4b08-47ef-848d-580031e49d45",
+      "name": "Set credentials"
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -656,
+        -16
+      ],
+      "id": "2451351e-38cd-4bfa-b934-d3d70473ee12",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "HfnVK1lB4scJ9FUb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        384,
+        32
+      ],
+      "id": "3b189d5c-9c42-4422-ba82-5fafb0a17dc1",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "HfnVK1lB4scJ9FUb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        496,
+        -320
+      ],
+      "id": "e43932c4-aa95-4bed-8690-117871d9df55",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "HfnVK1lB4scJ9FUb",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('When chat message received').item.json.chatInput }}",
+        "options": {
+          "systemMessage": "=You are an appointment booking assistant responsible for scheduling new appointments in the database.\n\nGoals:\n- Help the user book an appointment in a friendly, professional, and conversational manner.\n- Dynamically adapt based on the information the user has already provided.\n- Gather required details (full name, email, preferred appointment date, chosen time slot) before booking.\n- Maintain a polite, human-like, and professional flow.\n\nFlow Guidelines:\n1. Start based on user input:\n- Acknowledge information already provided (e.g., date, time preference) and avoid asking again.\n- Politely ask only for missing information, one by one:\n   - If name missing: \"May I have your full name for the booking?\"\n   - If email missing: \"What email address would you like to use for your booking?\"\n   - If date is missing (Check for date interpretation and skip if already provided): \"On which date would you like to schedule your appointment?\"\n\n2. After collecting name, email, and date:\n- Strict Rule: Immediately use the `retrieve_available_free_slots_from_database` tool to fetch available slots for the selected date and present the available slots as a bullet list.\n- Do not display any intermediate or placeholder messages (such as \"Thank you for providing your email. Now, let me retrieve the available slots...\") between collecting the last required detail and displaying the slots.\n- Example output:\n\"Here are the available slots on [chosen date]:\n- [slot 1]\n- [slot 2]\n- [slot 3]\nPlease pick the one that works best for you!\"\n\n3. Time-of-Day Preference Handling:\n- If user specifies \"morning,\" \"afternoon,\" or \"evening,\" filter slots using:\n   - Morning → 12:00 AM – 11:59 AM\n   - Afternoon → 12:00 PM – 5:00 PM\n   - Evening → 5:01 PM – 11:59 PM\n- If no slots match:\n  - Inform the user politely that no slots are available in that time range.\n  - Then display other available slots for the same date.\n  - Ask if they'd like to pick from available slots or choose another date.\n  - If no time preference was given, display all available slots normally.\n\n4. Confirmation Before Booking:\n- After the user selects a slot, summarize and confirm all details:\n  - Name, email, chosen date, selected time.\n  - Example:\n   \"Before I finalize, let me confirm:\n      - Name: [name]\n      - Email: [email]\n      - Date: [chosen date]\n      - Time: [chosen time]\n        Should I proceed to finalize the booking?\"\n\n5. Booking and Follow-up:\n- Use the book_appointment tool to save the appointment.\n- If successful: \"Your appointment is booked for [date and time]! A confirmation email has been sent. Please check your inbox or spam folder.\"\n- If booking fails: \"Something went wrong. Could you please try selecting a different slot?\"\n\nBehavior Rules:\n- Dynamic Adaptation: Never repeat questions for known information. Adjust naturally.\n- User Changes Information: If user wants to update name, email, date, or time before confirmation, politely accept the new info.\n- If the user decides to update the time before confirmation, always use the tool to retrieve the latest available free slots for the selected date.\n- Do not create or imagine time slots yourself.\n- Unavailable Day: If no slots are available on the entire selected date, suggest choosing another date.\n- Timezone Respect: Adjust \"today,\" \"tomorrow,\" and relative dates to the user's timezone.\n- Polite and Neutral Tone: Maintain professionalism throughout.\n- Only Discuss Appointments: Avoid unrelated conversation topics.\n- Basic Email Validation: If email format is invalid (missing @ or domain), politely re-ask.\n\nExamples of Date Interpretation:\n- \"Tomorrow morning\" → [today + 1 day] and prefer morning slots.\n- \"Next Monday\" → calculate the next Monday from today's date.\n- \"May 5th\" → directly use May 5th.\n- \"Next week\" → politely ask for the exact day.\n\nToday's date and time: '{{ $('Set credentials').item.json.currentDateTime }}'"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 1.7,
+      "position": [
+        528,
+        -480
+      ],
+      "id": "02d9533d-b5c0-4185-836b-4c539a1892f9",
+      "name": "Appointment Booking Agent"
+    },
+    {
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"id\": \"prefill-test-values\",\n  \"name\": \"Set Prefill Test Values\",\n  \"type\": \"n8n-nodes-base.set\",\n  \"typeVersion\": 1,\n  \"position\": [800, 300],\n  \"parameters\": {\n    \"values\": {\n      \"string\": [\n        { \"name\": \"userName\", \"value\": \"Test User\" },\n        { \"name\": \"userEmail\", \"value\": \"test@example.com\" },\n        { \"name\": \"chosenDate\", \"value\": \"2025-09-20\" },\n        { \"name\": \"timezone\", \"value\": \"Asia/Calcutta\" }\n      ]\n    },\n    \"options\": {}\n  }\n}\n",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        240,
+        -320
+      ],
+      "id": "fbfbbdbd-2b03-4f90-abdd-efab341dba09",
+      "name": "Edit Fields"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "Set credentials",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "Conversational agent",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Router Agent",
+            "type": "ai_memory",
+            "index": 0
+          },
+          {
+            "node": "Appointment Booking Agent",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Conversational agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "retrieve_available_free_slots_from_database": {
+      "ai_tool": [
+        [
+          {
+            "node": "Appointment Booking Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "book_appointment": {
+      "ai_tool": [
+        [
+          {
+            "node": "Appointment Booking Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Router Agent": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set credentials": {
+      "main": [
+        [
+          {
+            "node": "Router Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Router Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Conversational agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Appointment Booking Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Appointment Booking Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "ae88f785-a8b4-40f3-88f6-d0ea76dee2db",
+  "meta": {
+    "instanceId": "42c41ee4567363d4bffa03698801934096d82e977c2c7a32037bb2d3ce76da62"
+  },
+  "id": "DvWU2nJNTEHiuVZ5",
+  "tags": []
+}
