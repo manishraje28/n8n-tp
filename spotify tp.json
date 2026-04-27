@@ -139,7 +139,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "https://api.telegram.org/bot8433635268:AAGQrPNNi04iuHYyNv8_WkR0TLUOt7OJzJs/sendMessage",
+        "url": "https://api.telegram.org/bot8433635268:/sendMessage",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
