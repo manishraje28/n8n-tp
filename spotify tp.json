@@ -1,0 +1,278 @@
+{
+  "name": "My workflow 2",
+  "nodes": [
+    {
+      "parameters": {
+        "functionCode": "const now = new Date();\nconst start = new Date(now.getFullYear(), now.getMonth(), now.getDate());\nconst end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);\nreturn [{ json: { start: start.toISOString(), end: end.toISOString(), date: start.toISOString().substring(0,10) }}];"
+      },
+      "id": "cb00e2a7-0ac6-4c73-a27d-b73a76b02060",
+      "name": "Compute Date Range",
+      "type": "n8n-nodes-base.function",
+      "position": [
+        -2032,
+        224
+      ],
+      "typeVersion": 1
+    },
+    {
+      "parameters": {
+        "url": "={{ 'https://ncxqvskxlvphluneeygg.supabase.co/rest/v1/plays?select=*&played_at=gte.' + $json.start + '&played_at=lt.' + $json.end }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "9672ffd7-0520-40a6-9160-a2b73b9cd166",
+      "name": "Fetch Today's Plays",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -1760,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const plays = items.map(i => i.json);\nif (plays.length === 0) return [{ json: { hasData: false }}];\nplays.sort((a,b)=> new Date(a.played_at)-new Date(b.played_at));\nlet totalMs=0, sessions=1, trackCount={}, last=null;\nfor (const p of plays) {\n totalMs += p.progress_ms || 0;\n if (p.track_id) trackCount[p.track_id] = (trackCount[p.track_id]||0)+1;\n const t = new Date(p.played_at).getTime();\n if (last && t-last > 20*60*1000) sessions++;\n last=t;\n}\nconst topTrack = Object.entries(trackCount).sort((a,b)=>b[1]-a[1])[0]?.[0] || null;\nreturn [{ json: {\n hasData:true,\n date: new Date().toISOString().slice(0,10),\n totalMinutes: Math.round(totalMs/60000),\n totalPlays: plays.length,\n sessions,\n topTrackId: topTrack\n}}];"
+      },
+      "id": "ccb319b5-32aa-47fa-a3f0-16d29ca85e2d",
+      "name": "Process Stats",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        -1520,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.hasData }}",
+              "value2": true
+            }
+          ]
+        }
+      },
+      "id": "803e2cb6-7524-4c6f-af4f-5fc4d38fae71",
+      "name": "Has Data?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 1,
+      "position": [
+        -1264,
+        224
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=AIzaSyDsg0w1Cde-qBgV2K_FpxztLQV02iQcxaE",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [\n    {\n      \"parts\": [\n        {\n          \"text\": \"Create a fun Spotify daily summary for date: {{ $json.date }}. Total minutes: {{ $json.totalMinutes }}. Total plays: {{ $json.totalPlays }}. Sessions: {{ $json.sessions }}. Top track id: {{ $json.topTrackId }}. Make it casual, friendly, and Wrapped-style.\"\n        }\n      ]\n    }\n  ]\n}\n",
+        "options": {}
+      },
+      "id": "02f03ec5-23b0-4aa2-930e-cec1f2a8c08d",
+      "name": "Gemini Summary",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -1008,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://ncxqvskxlvphluneeygg.supabase.co/rest/v1/daily_summaries",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "apikey",
+              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+            },
+            {
+              "name": "Authorization",
+              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "[\n  {\n    \"date\": \"={{ $json.date.split('T')[0] }}\",\n    \"total_minutes\": \"={{ $json.totalMinutes }}\",\n    \"total_plays\": \"={{ $json.totalPlays }}\",\n    \"sessions\": \"={{ $json.sessions }}\",\n    \"top_song\": \"={{ $json.topTrackId }}\",\n    \"ai_summary\": \"={{ $items('Gemini Summary', 0).json.candidates[0].content.parts[0].text }}\"\n  }\n]\n",
+        "options": {}
+      },
+      "id": "7af9edfa-1542-472d-a835-6d9b6556a38f",
+      "name": "Save to Supabase",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -768,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.telegram.org/bot8433635268:AAGQrPNNi04iuHYyNv8_WkR0TLUOt7OJzJs/sendMessage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={\n  \"chat_id\": 1566810236,\n  \"text\": \"{{ $item(0, 'Gemini Summary').json.candidates[0].content.parts[0].text || 'Your summary is empty today.' }}\",\n  \"parse_mode\": \"Markdown\"\n}\n",
+        "options": {}
+      },
+      "id": "22d4d496-af71-419f-92a9-9e6c07bf645b",
+      "name": "Send Telegram",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [
+        -512,
+        112
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "triggerAtHour": 22
+            }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.3,
+      "position": [
+        -2208,
+        224
+      ],
+      "id": "7c283ad7-2230-4152-8390-ae618592af02",
+      "name": "Schedule Trigger"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Compute Date Range": {
+      "main": [
+        [
+          {
+            "node": "Fetch Today's Plays",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Today's Plays": {
+      "main": [
+        [
+          {
+            "node": "Process Stats",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Process Stats": {
+      "main": [
+        [
+          {
+            "node": "Has Data?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Has Data?": {
+      "main": [
+        [
+          {
+            "node": "Gemini Summary",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gemini Summary": {
+      "main": [
+        [
+          {
+            "node": "Save to Supabase",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save to Supabase": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Compute Date Range",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "af69f144-94a4-4c32-833d-2c1d29e0c335",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "907f4043b02f653962da0b8dd01d94f43bab8a4c439b7c4b8c98abf85269d702"
+  },
+  "id": "h6eNFHZQVVMFijl9",
+  "tags": []
+}
