@@ -22,11 +22,11 @@
           "parameters": [
             {
               "name": "apikey",
-              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+              "value": ""
             },
             {
               "name": "Authorization",
-              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+              "value": "Bearer "
             }
           ]
         },
@@ -110,11 +110,11 @@
           "parameters": [
             {
               "name": "apikey",
-              "value": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+              "value": ""
             },
             {
               "name": "Authorization",
-              "value": "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jeHF2c2t4bHZwaGx1bmVleWdnIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2NDY5Njc4MCwiZXhwIjoyMDgwMjcyNzgwfQ.faaaaaQYiJI3uKiCL3sS70qCVis1o6JKXCdPOnLv2qM"
+              "value": "Bearer "
             },
             {
               "name": "Content-Type",
